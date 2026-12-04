@@ -2,13 +2,15 @@
 using ShopAssist.Core.Knowledge;
 using ShopAssist.Core.Memory;
 using System.ComponentModel;
+using ShopAssist.Core.Workflows;
 
 namespace ShopAssist.Core.Tools;
 
 public sealed record PolicySearchResult(bool Found, string Message, IReadOnlyList<PolicyCitation> Sources);
 public sealed record PolicyCitation(string Id, string Document, string Section, string Text, float Score);
 
-public sealed class ShopTools(CustomerMemoryStore memory, string customerId, PolicyIndex policies)
+
+public sealed class ShopTools(CustomerMemoryStore memory, string customerId, PolicyIndex policies, RefundWorkflow refunds)
 {
     [Description("Save a durable customer preference or fact for future visits, such as preferred contact method or delivery address. Do not use for order questions.")]
     public string RememberCustomerFact(
@@ -39,10 +41,23 @@ public sealed class ShopTools(CustomerMemoryStore memory, string customerId, Pol
         return new PolicySearchResult(true, "Relevant policy sections found. Cite the section names in your answer.", citations);
     }
 
+    [Description("Request a refund for an order. Only for delivered orders. Small refunds are processed immediately; larger ones go to a manager. Pass the status and total exactly as GetOrderStatus returned them.")]
+    public string RequestRefund(
+    [Description("The order number, digits only")] string orderNumber,
+    [Description("The order status exactly as GetOrderStatus returned it, for example Delivered")] string orderStatus,
+    [Description("The refund amount in dollars")] decimal amount,
+    [Description("The order total in dollars, exactly as GetOrderStatus returned it")] decimal orderTotal,
+    [Description("The customer's reason, in a few words")] string reason)
+    {
+        var outcome = refunds.Request(customerId, orderNumber, orderStatus, amount, orderTotal, reason);
+        return $"{outcome.Decision}: {outcome.Message}";
+    }
+
     // Convert our C# methods into AI tools the model can see and call.
     public IReadOnlyList<AIFunction> AsAIFunctions() =>
         [
             AIFunctionFactory.Create(RememberCustomerFact),
-            AIFunctionFactory.Create(SearchPolicies)
+            AIFunctionFactory.Create(SearchPolicies),
+            AIFunctionFactory.Create(RequestRefund) 
         ];
 }

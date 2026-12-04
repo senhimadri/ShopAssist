@@ -24,9 +24,10 @@ public sealed class OrderData
 {
     public Dictionary<string, Order> Orders { get; } = new()
     {
-        ["1042"] = new Order("1042", "Shipped", "2026-11-12", "NW-7741-0042", null),
-        ["2291"] = new Order("2291", "Processing", "2026-11-15", null, null),
-        ["3300"] = new Order("3300", "Delivered", "2026-11-06", "NW-7702-1187", "2026-11-10"),
+        ["1042"] = new Order("1042", "Shipped", "2026-11-12", "NW-7741-0042", null, 249m),
+        ["2291"] = new Order("2291", "Processing", "2026-11-15", null, null, 180m),
+        ["3300"] = new Order("3300", "Delivered", "2026-11-06", "NW-7702-1187", "2026-11-10", 89m),
+        ["4100"] = new Order("4100", "Delivered", "2026-11-01", "NW-7800-0100", "2026-11-05", 300m),
     };
 
     public List<Product> Products { get; } =
@@ -38,7 +39,9 @@ public sealed class OrderData
     ];
 }
 
-public sealed record Order(string OrderNumber, string Status, string PlacedOn, string? TrackingNumber, string? DeliveredOn);
+public sealed record Order(string OrderNumber, string Status, string PlacedOn,
+    string? TrackingNumber, string? DeliveredOn, decimal Total);
+
 public sealed record Product(string Sku, string Name, decimal Price, bool InStock);
 
 // ---- The tools this server exposes ----
@@ -46,17 +49,17 @@ public sealed record Product(string Sku, string Name, decimal Price, bool InStoc
 [McpServerToolType]
 public sealed class StoreTools(OrderData data)
 {
-    [McpServerTool, Description("Look up the status, tracking number and delivery date of a customer's order by its order number.")]
+    [McpServerTool, Description("Look up the status, total price, tracking number and delivery date of a customer's order by its order number.")]
     public string GetOrderStatus(
         [Description("The order number, digits only, for example 1042")] string orderNumber)
     {
         var cleaned = new string(orderNumber.Where(char.IsDigit).ToArray());
-
         if (!data.Orders.TryGetValue(cleaned, out var order))
             return $"No order found with number {cleaned}.";
 
-        return $"Order {order.OrderNumber}: status {order.Status}, placed {order.PlacedOn}, " +
-               $"tracking {order.TrackingNumber ?? "none yet"}, delivered {order.DeliveredOn ?? "not yet"}.";
+        return $"Order {order.OrderNumber}: status {order.Status}, total {order.Total}, " +
+               $"placed on {order.PlacedOn}, tracking {order.TrackingNumber ?? "none yet"}, " +
+               $"delivered {order.DeliveredOn ?? "not yet"}.";
     }
 
     [McpServerTool, Description("Search the product catalog by name or keyword. Returns matching products with price and stock status.")]
