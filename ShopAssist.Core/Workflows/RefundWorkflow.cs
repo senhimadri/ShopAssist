@@ -1,5 +1,4 @@
-﻿using ShopAssist.Core.Store;
-using ShopAssist.Core.Workflows;
+﻿using ShopAssist.Core.Orders;
 
 namespace ShopAssist.Core.Workflows;
 
@@ -7,37 +6,44 @@ public enum RefundDecision { Completed, AwaitingApproval, Rejected }
 public sealed record RefundOutcome(RefundDecision Decision, string Message, string? CaseId);
 
 /// <summary>
-/// The refund process, written as code. The model cannot skip a step.
-/// Rules live here, not in the prompt.
+/// The refund process in code. Owner, status and total come from the order system,
+/// never from the model or the customer's message.
 /// </summary>
-public sealed class RefundWorkflow(RefundCaseStore cases, decimal approvalLimit = 100m)
+public sealed class RefundWorkflow(RefundCaseStore cases, OrderFactsClient orders, decimal approvalLimit = 100m)
 {
     public decimal ApprovalLimit => approvalLimit;
 
     /// <summary>Step 1 of the workflow: a customer asks for a refund. We validate, then route.</summary>
-    public RefundOutcome Request(string customerId, string orderNumber, string orderStatus,
-                                    decimal amount, decimal orderTotal, string reason)
+    public async Task<RefundOutcome> RequestAsync(
+        string customerId, string orderNumber, decimal amount, string reason, CancellationToken ct = default)
     {
-        // Rule 0: money moves only for delivered orders. A damage claim on an order
-        // the system still shows in transit goes to a human to reconcile.
-        if (!string.Equals(orderStatus, "Delivered", StringComparison.OrdinalIgnoreCase))
-            return new RefundOutcome(RefundDecision.Rejected,
-                $"Order {orderNumber} is currently '{orderStatus}', so it cannot be refunded yet. " +
-                "Offer to connect the customer with a human agent to review the damage report.", null);
+        var order = await orders.GetAsync(orderNumber, ct);
 
-        // Rule 1: the amount must be positive and not exceed what was paid.
+        if (order is null || !order.Found)
+            return Rejected($"Order {orderNumber} was not found.");
+
+        // Rule 1: ownership. A customer can refund only their own orders.
+        if (!string.Equals(order.CustomerId, customerId, StringComparison.Ordinal))
+            return Rejected("This order is not linked to your account.");
+
+        // Rule 2: money moves only for delivered orders.
+        if (!string.Equals(order.Status, "Delivered", StringComparison.OrdinalIgnoreCase))
+            return Rejected($"Order {orderNumber} is '{order.Status}', so it cannot be refunded yet. " +
+                            "Offer a human agent to review the damage report.");
+
+        var total = order.Total ?? 0m;
+        // Rule 3: the amount must be positive and not more than the order total.
         if (amount <= 0)
-            return new RefundOutcome(RefundDecision.Rejected, "Refund amount must be greater than zero.", null);
-
-        if (amount > orderTotal)
-            return new RefundOutcome(RefundDecision.Rejected, $"Refund ({amount}) is more than the order total ({orderTotal}).", null);
+            return Rejected("Refund amount must be greater than zero.");
+        if (amount > total)
+            return Rejected($"Refund ({amount}) is more than the order total ({total}).");
 
         var caseId = Guid.NewGuid().ToString("N")[..10];
 
         var refundCase = new RefundCase(caseId, customerId, orderNumber, amount, reason,
                 CaseStatus.PendingApproval, DateTime.UtcNow, null, null);
 
-        // Rule 2: small refunds are approved automatically; large ones wait for a manager.
+        // Rule 4: small refunds are approved automatically; large ones wait for a manager.
         if (amount <= approvalLimit)
         {
             refundCase = refundCase with { Status = CaseStatus.Approved };
@@ -46,6 +52,7 @@ public sealed class RefundWorkflow(RefundCaseStore cases, decimal approvalLimit 
         }
 
         cases.Add(refundCase);
+
         return new RefundOutcome(RefundDecision.AwaitingApproval,
             $"Refund of {amount} needs manager approval (limit is {approvalLimit}). Case {caseId} is pending.", caseId);
     }
@@ -77,4 +84,6 @@ public sealed class RefundWorkflow(RefundCaseStore cases, decimal approvalLimit 
         return new RefundOutcome(RefundDecision.Completed,
             $"Refund of {c.Amount} for order {c.OrderNumber} issued (case {c.CaseId}).", c.CaseId);
     }
+    private static RefundOutcome Rejected(string message) =>
+        new(RefundDecision.Rejected, message, null);
 }

@@ -3,10 +3,11 @@ using ShopAssist.Core.Agents;
 using ShopAssist.Core.Memory;
 using ShopAssist.Core.Models;
 using ShopAssist.Core.Planning;
+using ShopAssist.Core.Safety;
 
 namespace ShopAssist.Core.Team;
 
-public sealed record TeamReply(CustomerIntent Intent,Route Route,string RouteReason,string Reply, AgentRunResult? Run);
+public sealed record TeamReply(CustomerIntent Intent,Route Route,string RouteReason,string Reply, AgentRunResult? Run, IReadOnlyList<string> OutputIssues);
 
 /// <summary>
 /// Triage plus specialists. The team owns the customer-visible transcript.
@@ -58,7 +59,7 @@ public sealed class SupportTeam
         {
             const string handoff = "I'm connecting you with a member of our team, who can review this with you.";
             Record(input, handoff);
-            return new TeamReply(intent, decision.Route, decision.Reason, handoff, null);
+            return new TeamReply(intent, decision.Route, decision.Reason, handoff, null, []);
         }
 
         var (spec, agent) = _specialists[decision.Route];
@@ -82,10 +83,22 @@ public sealed class SupportTeam
             SupportAgent.AttachPlan(local, plan);
         }
 
-        var run = await agent.RunAsync(local, trace, ct);
-        Record(input, run.Reply);
+        // Watch the trace so the output guard knows whether a policy search really ran.
+        var policySearched = false;
+        void Observe(string msg)
+        {
+            if (msg.Contains("searchpolicies", StringComparison.OrdinalIgnoreCase) ||
+                msg.Contains("search_policies", StringComparison.OrdinalIgnoreCase))
+                policySearched = true;
+            trace?.Invoke(msg);
+        }
 
-        return new TeamReply(intent, decision.Route, decision.Reason, run.Reply, run);
+        var run = await agent.RunAsync(local, Observe, ct);
+        var checkedReply = OutputGuard.Check(run.Reply, policySearched);
+        Record(input, checkedReply.Text);
+
+        return new TeamReply(intent, decision.Route, decision.Reason,
+            checkedReply.Text, run, checkedReply.Issues);
     }
     public void Reset() => _transcript.RemoveRange(1, _transcript.Count - 1);
     private void Record(string customerMessage, string reply)
@@ -105,5 +118,4 @@ public sealed class SupportTeam
     // Comparing with underscores removed and case ignored matches both.
     private static bool SameName(string a, string b) =>
         string.Equals(a.Replace("_", ""), b.Replace("_", ""), StringComparison.OrdinalIgnoreCase);
-
 }

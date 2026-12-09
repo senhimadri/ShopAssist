@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
+using System.Text.Json;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -24,10 +25,11 @@ public sealed class OrderData
 {
     public Dictionary<string, Order> Orders { get; } = new()
     {
-        ["1042"] = new Order("1042", "Shipped", "2026-11-12", "NW-7741-0042", null, 249m),
-        ["2291"] = new Order("2291", "Processing", "2026-11-15", null, null, 180m),
-        ["3300"] = new Order("3300", "Delivered", "2026-11-06", "NW-7702-1187", "2026-11-10", 89m),
-        ["4100"] = new Order("4100", "Delivered", "2026-11-01", "NW-7800-0100", "2026-11-05", 300m),
+        ["1042"] = new Order("1042", "cust-001", "Shipped", "2026-11-12", "NW-7741-0042", null, 249m),
+        ["2291"] = new Order("2291", "cust-001", "Processing", "2026-11-15", null, null, 180m),
+        ["3300"] = new Order("3300", "cust-001", "Delivered", "2026-11-06", "NW-7702-1187", "2026-11-10", 89m),
+        ["4100"] = new Order("4100", "cust-001", "Delivered", "2026-11-01", "NW-7800-0100", "2026-11-05", 300m),
+        ["5500"] = new Order("5500", "cust-002", "Delivered", "2026-11-03", "NW-7810-0550", "2026-11-07", 150m),
     };
 
     public List<Product> Products { get; } =
@@ -39,7 +41,7 @@ public sealed class OrderData
     ];
 }
 
-public sealed record Order(string OrderNumber, string Status, string PlacedOn,
+public sealed record Order(string OrderNumber, string CustomerId, string Status, string PlacedOn,
     string? TrackingNumber, string? DeliveredOn, decimal Total);
 
 public sealed record Product(string Sku, string Name, decimal Price, bool InStock);
@@ -60,6 +62,25 @@ public sealed class StoreTools(OrderData data)
         return $"Order {order.OrderNumber}: status {order.Status}, total {order.Total}, " +
                $"placed on {order.PlacedOn}, tracking {order.TrackingNumber ?? "none yet"}, " +
                $"delivered {order.DeliveredOn ?? "not yet"}.";
+    }
+
+    [McpServerTool, Description("Return the facts a system needs about an order as JSON: owning customer, status, total and delivery date. For internal services, not customer-facing answers.")]
+    public string GetOrderFacts(
+        [Description("The order number, digits only")] string orderNumber)
+    {
+        var cleaned = new string(orderNumber.Where(char.IsDigit).ToArray());
+        if (!data.Orders.TryGetValue(cleaned, out var o))
+            return JsonSerializer.Serialize(new { found = false, orderNumber = cleaned });
+
+        return JsonSerializer.Serialize(new
+        {
+            found = true,
+            o.OrderNumber,
+            o.CustomerId,
+            o.Status,
+            o.Total,
+            o.DeliveredOn
+        });
     }
 
     [McpServerTool, Description("Search the product catalog by name or keyword. Returns matching products with price and stock status.")]

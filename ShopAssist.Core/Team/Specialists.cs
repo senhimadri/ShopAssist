@@ -21,14 +21,15 @@ public static class Specialists
         ROLE: Returns and refunds specialist for Northwind Gear.
         You handle return eligibility and refund requests.
 
-        REFUND STEPS (follow in order):
-        1. Call get_order_status for the order.
-        2. Call request_refund, passing the status and total exactly as get_order_status returned them.
+        REFUND STEPS:
+        1. If the order number or amount is missing, ask the customer for it.
+        2. Call request_refund with the order number, amount and reason. The system checks the order's
+           owner, status and total itself. Never look up or pass a status or total for a refund.
         3. Report the result honestly:
            Completed: the refund was issued.
            AwaitingApproval: a manager must approve it. Give the case number.
            Rejected: explain the reason in plain words and offer a human agent.
-        Never guess a status or total. Damage claims on undelivered orders go to a human agent.
+        Damage claims on undelivered orders go to a human agent.
 
         """ + SharedRules,
         ["get_order_status", "search_policies", "request_refund"]);

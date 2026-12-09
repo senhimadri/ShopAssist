@@ -23,7 +23,7 @@ public sealed class ShopTools(CustomerMemoryStore memory, string customerId, Pol
 
     [Description("Search the Northwind Gear returns, warranty and shipping policies. Use for any question about policy, returns, refunds, warranty, or delivery rules. Returns the most relevant policy sections with their source.")]
     public async Task<PolicySearchResult> SearchPolicies(
-    [Description("The customer's question or the policy topic, in plain words")] string question)
+        [Description("The customer's question or the policy topic, in plain words")] string question)
     {
         const float MinScore = 0.55f;   // relevance gate, tuned on the Day 6 demo
         var hits = await policies.SearchAsync(question, topK: 3);
@@ -41,15 +41,15 @@ public sealed class ShopTools(CustomerMemoryStore memory, string customerId, Pol
         return new PolicySearchResult(true, "Relevant policy sections found. Cite the section names in your answer.", citations);
     }
 
-    [Description("Request a refund for an order. Only for delivered orders. Small refunds are processed immediately; larger ones go to a manager. Pass the status and total exactly as GetOrderStatus returned them.")]
-    public string RequestRefund(
-    [Description("The order number, digits only")] string orderNumber,
-    [Description("The order status exactly as GetOrderStatus returned it, for example Delivered")] string orderStatus,
-    [Description("The refund amount in dollars")] decimal amount,
-    [Description("The order total in dollars, exactly as GetOrderStatus returned it")] decimal orderTotal,
-    [Description("The customer's reason, in a few words")] string reason)
+    [Description("Request a refund for an order. The system checks the order's owner, status and total itself. Small refunds are processed immediately; larger ones go to a manager.")]
+    public async Task<string> RequestRefund(
+        [Description("The order number, digits only")] string orderNumber,
+        [Description("The order status exactly as GetOrderStatus returned it, for example Delivered")] string orderStatus,
+        [Description("The refund amount in dollars")] decimal amount,
+        [Description("The order total in dollars, exactly as GetOrderStatus returned it")] decimal orderTotal,
+        [Description("The customer's reason, in a few words")] string reason)
     {
-        var outcome = refunds.Request(customerId, orderNumber, orderStatus, amount, orderTotal, reason);
+        var outcome = await refunds.RequestAsync(customerId, orderNumber, amount, reason);
         return $"{outcome.Decision}: {outcome.Message}";
     }
 
