@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="ShopAssist.Cli/ShopAssist.Cli.csproj" />
   <Project Path="ShopAssist.Core/ShopAssist.Core.csproj" />
+  <Project Path="ShopAssist.Evals/ShopAssist.Evals.csproj" Id="8a979e17-f325-4218-99da-be184488eea1" />
   <Project Path="ShopAssist.OrdersMcp/ShopAssist.OrdersMcp.csproj" />
 </Solution>

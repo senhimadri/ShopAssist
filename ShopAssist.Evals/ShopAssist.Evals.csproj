@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ShopAssist.Core\ShopAssist.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Same config and policy file as the CLI, so the live suite runs the same setup. -->
+  <ItemGroup>
+  	<None Include="..\ShopAssist.Cli\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  	<None Include="..\ShopAssist.Core\Knowledge\policies.md" Link="Knowledge\policies.md" CopyToOutputDirectory="PreserveNewest" />
+  	<None Include="live-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+  </ItemGroup>
+
+</Project>
