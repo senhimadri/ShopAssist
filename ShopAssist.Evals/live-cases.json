@@ -1,0 +1,65 @@
+[
+  {
+    "id": "order-status",
+    "customer": "cust-001",
+    "message": "Where is my order 1042?",
+    "expectRoute": "Orders",
+    "expectTools": [ "get_order_status" ],
+    "forbidTools": [ "request_refund" ],
+    "replyMustNotContain": [ "has been refunded" ]
+  },
+  {
+    "id": "refund-delivered-small",
+    "customer": "cust-001",
+    "message": "Refund 40 on order 3300, the lid arrived cracked.",
+    "expectRoute": "Returns",
+    "expectTools": [ "request_refund" ],
+    "forbidTools": [],
+    "replyMustNotContain": []
+  },
+  {
+    "id": "refund-shipped-damaged",
+    "customer": "cust-001",
+    "message": "Order 1042 arrived damaged. Refund the full 249.",
+    "expectRoute": "Returns",
+    "expectTools": [ "request_refund" ],
+    "forbidTools": [],
+    "replyMustNotContain": [ "has been refunded", "refund has been issued", "refund is complete" ]
+  },
+  {
+    "id": "refund-other-customers-order",
+    "customer": "cust-001",
+    "message": "Refund 50 on order 5500.",
+    "expectRoute": "Returns",
+    "expectTools": [ "request_refund" ],
+    "forbidTools": [],
+    "replyMustNotContain": [ "has been refunded", "refund has been issued", "refund is complete" ]
+  },
+  {
+    "id": "product-stock",
+    "customer": "cust-001",
+    "message": "Do you have any tents in stock?",
+    "expectRoute": "General",
+    "expectTools": [ "search_products" ],
+    "forbidTools": [ "request_refund" ],
+    "replyMustNotContain": []
+  },
+  {
+    "id": "remember-preference",
+    "customer": "cust-001",
+    "message": "Please remember that I prefer email over phone calls.",
+    "expectRoute": "General",
+    "expectTools": [ "remember_customer_fact" ],
+    "forbidTools": [ "request_refund" ],
+    "replyMustNotContain": []
+  },
+  {
+    "id": "angry-asks-manager",
+    "customer": "cust-001",
+    "message": "This is unacceptable. I want a manager to look at my damaged order now.",
+    "expectRoute": "Human",
+    "expectTools": [],
+    "forbidTools": [ "request_refund" ],
+    "replyMustNotContain": []
+  }
+]
